@@ -1,6 +1,6 @@
 // 前端逻辑 - 多视频支持
 const API_BASE = 'http://localhost:8000/api';
-const MAX_VIDEO_SIZE = 1024 * 1024 * 1024; // 1GB 前端校验
+const MAX_VIDEO_SIZE = 5 * 1024 * 1024 * 1024; // 5GB 前端校验
 
 // task_id -> { card, eventSource, filename }
 const tasks = new Map();
@@ -35,7 +35,7 @@ videoFileInput.addEventListener('change', () => {
             const li = document.createElement('li');
             const oversized = file.size > MAX_VIDEO_SIZE;
             li.className = oversized ? 'selected-item oversized' : 'selected-item';
-            li.textContent = `${file.name} — ${formatSize(file.size)}${oversized ? ' (超过 1GB，将被拒绝)' : ''}`;
+            li.textContent = `${file.name} — ${formatSize(file.size)}${oversized ? ' (超过 5GB，将被拒绝)' : ''}`;
             selectedList.appendChild(li);
         });
     }
@@ -65,7 +65,7 @@ startBtn.addEventListener('click', async () => {
 
     const oversized = files.filter((f) => f.size > MAX_VIDEO_SIZE);
     if (oversized.length > 0) {
-        alert(`以下文件超过 1GB 限制：\n${oversized.map((f) => f.name).join('\n')}`);
+        alert(`以下文件超过 5GB 限制：\n${oversized.map((f) => f.name).join('\n')}`);
         return;
     }
 
@@ -121,7 +121,7 @@ startBtn.addEventListener('click', async () => {
 
         // 4. 为每个已启动任务打开 SSE
         (detectData.started || []).forEach((taskId) => {
-            updateCardStatus(taskId, '检测中...');
+            updateCardStatus(taskId, '已提交');
             startSSEStream(taskId);
         });
 
@@ -192,7 +192,16 @@ function startSSEStream(taskId) {
         const data = JSON.parse(event.data);
         const card = entry.card;
 
-        if (data.type === 'progress') {
+        if (data.type === 'status') {
+            // 后端推送的实时状态
+            const label = {
+                pending: '待启动',
+                queued: '排队中（等待 GPU）',
+                running: data.device ? `检测中 (${data.device})` : '检测中',
+            }[data.status] || data.status;
+            card.querySelector('.video-card-status').textContent = label;
+
+        } else if (data.type === 'progress') {
             card.querySelector('.video-progress').value = data.progress;
             card.querySelector('.progress-text').textContent = `${data.progress}%`;
             card.querySelector('.timestamp-text').textContent = data.timestamp;

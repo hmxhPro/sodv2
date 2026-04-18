@@ -11,7 +11,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, BackgroundTasks
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel
 
-from app.config import UPLOAD_DIR, RESULTS_DIR
+from app.config import UPLOAD_DIR, RESULTS_DIR, UPLOAD_CHUNK_SIZE
 from app.core.task_manager import task_manager
 from app.utils.file_utils import validate_video_file
 
@@ -41,9 +41,13 @@ async def upload_videos(files: List[UploadFile] = File(...)):
     for file in files:
         try:
             file_path = UPLOAD_DIR / file.filename
+            # 流式写盘：1MB 分块，避免整文件驻留内存
             with open(file_path, "wb") as f:
-                content = await file.read()
-                f.write(content)
+                while True:
+                    chunk = await file.read(UPLOAD_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    f.write(chunk)
 
             is_valid, error_msg = validate_video_file(str(file_path))
             if not is_valid:
@@ -146,6 +150,7 @@ async def stream_results(task_id: str):
 
     async def event_generator():
         last_frame = -1
+        last_status = None
         while True:
             task = task_manager.get_task(task_id)
             if not task:
@@ -153,6 +158,16 @@ async def stream_results(task_id: str):
 
             current_frame = task["current_frame"]
             status = task["status"]
+
+            # 状态变化时推送一次 status 事件（queued → running → completed）
+            if status != last_status:
+                last_status = status
+                status_data = {
+                    "type": "status",
+                    "status": status,
+                    "device": task.get("device")
+                }
+                yield f"data: {json.dumps(status_data)}\n\n"
 
             # 如果有新帧
             if current_frame > last_frame and task["latest_result"]:
