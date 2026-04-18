@@ -1,0 +1,77 @@
+# ===== 大文件目录 =====
+backend/uploads/
+backend/results/
+backend/app/models/weights/
+backend/app/models/checkpoints/
+backend/app/models/*.pt
+backend/app/models/*.pth
+backend/app/models/*.bin
+backend/app/models/*.safetensors
+backend/app/models/*.onnx
+
+# 模型缓存
+.cache/
+**/hf_cache/
+**/torch_cache/
+**/transformers_cache/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 虚拟环境
+venv/
+env/
+.venv/
+.env/
+ENV/
+
+# ===== 环境与密钥 =====
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# ===== 数据与日志 =====
+*.log
+logs/
+*.sqlite
+*.sqlite3
+*.db
+
+# ===== 前端 =====
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.cache/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ===== 大型媒体文件（根据需要取消注释） =====
+# *.mp4
+# *.avi
+# *.mov
+# *.mkv
+
+# ===== 编辑器与系统 =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ===== Jupyter =====
+.ipynb_checkpoints/
+*.ipynb_checkpoints

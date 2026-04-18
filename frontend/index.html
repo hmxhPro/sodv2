@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频目标检测系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 视频目标检测系统</h1>
+            <p>基于 Grounding DINO + ByteTrack 的智能检测</p>
+        </header>
+
+        <main>
+            <!-- 上传区域 -->
+            <section class="upload-section">
+                <h2>1. 上传视频</h2>
+                <div class="upload-area">
+                    <input type="file" id="videoFile" accept="video/*" />
+                    <label for="videoFile" class="upload-label">
+                        <span id="fileName">点击选择视频文件</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- 检测配置 -->
+            <section class="config-section">
+                <h2>2. 输入检测目标</h2>
+                <input
+                    type="text"
+                    id="promptInput"
+                    placeholder="例如：临水菜园、钓鱼台、种菜区域"
+                    class="prompt-input"
+                />
+                <button id="startBtn" class="btn-primary" disabled>开始检测</button>
+            </section>
+
+            <!-- 进度显示 -->
+            <section class="progress-section" id="progressSection" style="display: none;">
+                <h2>3. 检测进度</h2>
+                <div class="progress-info">
+                    <span id="statusText">准备中...</span>
+                    <span id="progressText">0%</span>
+                </div>
+                <progress id="progressBar" value="0" max="100"></progress>
+                <div class="frame-info">
+                    <span>当前帧: <strong id="currentFrame">0</strong></span>
+                    <span>总帧数: <strong id="totalFrames">0</strong></span>
+                    <span>时间点: <strong id="timestamp">00:00:00.000</strong></span>
+                </div>
+            </section>
+
+            <!-- 结果展示 -->
+            <section class="result-section" id="resultSection" style="display: none;">
+                <h2>4. 检测结果</h2>
+                <div class="result-container">
+                    <img id="resultImage" src="" alt="检测结果" />
+                </div>
+            </section>
+
+            <!-- 下载区域 -->
+            <section class="download-section" id="downloadSection" style="display: none;">
+                <h2>5. 下载结果</h2>
+                <button id="downloadBtn" class="btn-success">下载结果 ZIP 包</button>
+                <p class="download-info">包含所有检测结果帧和 results.json 文件</p>
+            </section>
+        </main>
+
+        <footer>
+            <p>Powered by Grounding DINO & ByteTrack</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
