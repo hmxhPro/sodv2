@@ -11,14 +11,14 @@ from app.config import MODEL_NAME, DEVICE, BOX_THRESHOLD, TEXT_THRESHOLD
 class GroundingDINODetector:
     """Grounding DINO 目标检测器"""
 
-    def __init__(self):
-        self.device = DEVICE
+    def __init__(self, device: str = None):
+        self.device = device or DEVICE
         self.model = None
         self.processor = None
 
     def load_model(self):
-        """加载模型到 GPU"""
-        print(f"Loading Grounding DINO model: {MODEL_NAME}")
+        """加载模型到指定 GPU"""
+        print(f"Loading Grounding DINO model on {self.device}: {MODEL_NAME}")
         self.processor = AutoProcessor.from_pretrained(MODEL_NAME)
         self.model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL_NAME)
         self.model.to(self.device)
@@ -73,9 +73,13 @@ class GroundingDINODetector:
         return detections
 
     def unload_model(self):
-        """卸载模型释放内存"""
+        """卸载模型释放显存"""
         if self.model is not None:
             del self.model
             del self.processor
-            torch.cuda.empty_cache()
-            print("Model unloaded")
+            self.model = None
+            self.processor = None
+            if str(self.device).startswith("cuda"):
+                with torch.cuda.device(self.device):
+                    torch.cuda.empty_cache()
+            print(f"Model unloaded from {self.device}")

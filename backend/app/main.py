@@ -5,34 +5,40 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
+from queue import Queue
 
 from app.api.routes import router
+from app.config import GPU_DEVICES
 from app.models.detector import GroundingDINODetector
 from app.core.video_processor import VideoProcessor
 
-# 全局变量
-detector = None
+# 全局
+detector_pool: Queue = Queue()
 video_processor = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """应用生命周期管理"""
-    global detector, video_processor
+    """应用生命周期管理：启动时在每张 GPU 上加载一个 detector 实例"""
+    global video_processor
 
-    # 启动时加载模型
-    print("Loading Grounding DINO model...")
-    detector = GroundingDINODetector()
-    detector.load_model()
-    video_processor = VideoProcessor(detector)
-    print("Model loaded successfully")
+    print(f"Loading {len(GPU_DEVICES)} detector(s) on {GPU_DEVICES}...")
+    for dev in GPU_DEVICES:
+        d = GroundingDINODetector(device=dev)
+        d.load_model()
+        detector_pool.put(d)
+    video_processor = VideoProcessor(detector_pool)
+    print(f"All {len(GPU_DEVICES)} detector(s) loaded and pooled")
 
     yield
 
-    # 关闭时清理
-    print("Shutting down...")
-    if detector:
-        detector.unload_model()
+    # 关闭时逐个释放
+    print("Shutting down, unloading detectors...")
+    while not detector_pool.empty():
+        try:
+            detector_pool.get_nowait().unload_model()
+        except Exception:
+            break
 
 
 # 创建 FastAPI 应用
@@ -67,7 +73,9 @@ async def health_check():
     """健康检查"""
     return {
         "status": "healthy",
-        "model_loaded": detector is not None
+        "gpu_devices": GPU_DEVICES,
+        "detectors_available": detector_pool.qsize(),
+        "detectors_total": len(GPU_DEVICES),
     }
 
 

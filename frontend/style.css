@@ -155,41 +155,147 @@ progress::-webkit-progress-value {
     color: #667eea;
 }
 
-/* 结果展示 */
-.result-container {
-    text-align: center;
+/* 已选列表 */
+.selected-list {
+    list-style: none;
+    margin-top: 15px;
+    padding: 0;
+}
+
+.selected-item {
+    padding: 8px 12px;
     background: #f8f9ff;
-    padding: 20px;
-    border-radius: 12px;
+    border-left: 3px solid #667eea;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    font-size: 0.95em;
+    color: #555;
 }
 
-.result-container img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.selected-item.oversized {
+    border-left-color: #e74c3c;
+    color: #c0392b;
+    background: #fdecea;
 }
 
-/* 下载区域 */
+/* 下载按钮 */
 .btn-success {
     background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
     color: white;
     border: none;
-    padding: 15px 40px;
-    font-size: 1.1em;
+    padding: 10px 24px;
+    font-size: 1em;
     border-radius: 8px;
     cursor: pointer;
     transition: transform 0.2s;
 }
 
-.btn-success:hover {
+.btn-success:hover:not(:disabled) {
     transform: translateY(-2px);
 }
 
-.download-info {
-    margin-top: 10px;
-    color: #666;
-    font-size: 0.95em;
+.btn-success:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 多视频卡片 */
+.video-cards-container {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.video-card {
+    border: 2px solid #e5e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    background: #fcfcff;
+    transition: border-color 0.3s;
+}
+
+.video-card.done {
+    border-color: #38ef7d;
+}
+
+.video-card.error {
+    border-color: #e74c3c;
+    background: #fdecea;
+}
+
+.video-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.video-card-name {
+    font-weight: 600;
+    color: #333;
+    word-break: break-all;
+    flex: 1;
+    margin-right: 12px;
+}
+
+.video-card-status {
+    font-size: 0.9em;
+    color: #667eea;
+    white-space: nowrap;
+}
+
+.video-card.done .video-card-status {
+    color: #11998e;
+}
+
+.video-card.error .video-card-status {
+    color: #c0392b;
+}
+
+.video-card .progress-info {
+    font-size: 0.9em;
+    color: #555;
+}
+
+.video-card .video-progress {
+    width: 100%;
+    height: 20px;
+    margin-bottom: 12px;
+}
+
+.video-preview {
+    text-align: center;
+    background: #f8f9ff;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.video-preview img {
+    max-width: 100%;
+    max-height: 400px;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.video-preview img:not([src]),
+.video-preview img[src=""] {
+    display: none;
+}
+
+.video-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.error-text {
+    color: #c0392b;
+    font-size: 0.9em;
 }
 
 /* 页脚 */

@@ -16,18 +16,19 @@
         <main>
             <!-- 上传区域 -->
             <section class="upload-section">
-                <h2>1. 上传视频</h2>
+                <h2>1. 上传视频（支持多选，单个最大 1GB）</h2>
                 <div class="upload-area">
-                    <input type="file" id="videoFile" accept="video/*" />
+                    <input type="file" id="videoFile" accept="video/*" multiple />
                     <label for="videoFile" class="upload-label">
-                        <span id="fileName">点击选择视频文件</span>
+                        <span id="fileName">点击选择一个或多个视频文件</span>
                     </label>
                 </div>
+                <ul id="selectedList" class="selected-list"></ul>
             </section>
 
             <!-- 检测配置 -->
             <section class="config-section">
-                <h2>2. 输入检测目标</h2>
+                <h2>2. 输入检测目标（所有视频共用）</h2>
                 <input
                     type="text"
                     id="promptInput"
@@ -37,36 +38,35 @@
                 <button id="startBtn" class="btn-primary" disabled>开始检测</button>
             </section>
 
-            <!-- 进度显示 -->
-            <section class="progress-section" id="progressSection" style="display: none;">
-                <h2>3. 检测进度</h2>
-                <div class="progress-info">
-                    <span id="statusText">准备中...</span>
-                    <span id="progressText">0%</span>
-                </div>
-                <progress id="progressBar" value="0" max="100"></progress>
-                <div class="frame-info">
-                    <span>当前帧: <strong id="currentFrame">0</strong></span>
-                    <span>总帧数: <strong id="totalFrames">0</strong></span>
-                    <span>时间点: <strong id="timestamp">00:00:00.000</strong></span>
-                </div>
-            </section>
-
-            <!-- 结果展示 -->
-            <section class="result-section" id="resultSection" style="display: none;">
-                <h2>4. 检测结果</h2>
-                <div class="result-container">
-                    <img id="resultImage" src="" alt="检测结果" />
-                </div>
-            </section>
-
-            <!-- 下载区域 -->
-            <section class="download-section" id="downloadSection" style="display: none;">
-                <h2>5. 下载结果</h2>
-                <button id="downloadBtn" class="btn-success">下载结果 ZIP 包</button>
-                <p class="download-info">包含所有检测结果帧和 results.json 文件</p>
+            <!-- 多任务卡片区 -->
+            <section class="cards-section" id="cardsSection" style="display: none;">
+                <h2>3. 检测任务</h2>
+                <div id="videoCards" class="video-cards-container"></div>
             </section>
         </main>
+
+        <!-- 卡片模板 -->
+        <template id="videoCardTemplate">
+            <div class="video-card" data-task-id="">
+                <div class="video-card-header">
+                    <span class="video-card-name"></span>
+                    <span class="video-card-status">准备中...</span>
+                </div>
+                <div class="progress-info">
+                    <span class="progress-text">0%</span>
+                    <span class="frame-text">0 / 0 帧</span>
+                    <span class="timestamp-text">00:00:00.000</span>
+                </div>
+                <progress class="video-progress" value="0" max="100"></progress>
+                <div class="video-preview">
+                    <img class="preview-image" src="" alt="等待检测..." />
+                </div>
+                <div class="video-actions">
+                    <button class="btn-download btn-success" disabled>下载结果 ZIP</button>
+                    <span class="error-text"></span>
+                </div>
+            </div>
+        </template>
 
         <footer>
             <p>Powered by Grounding DINO & ByteTrack</p>

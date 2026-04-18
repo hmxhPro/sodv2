@@ -7,7 +7,9 @@ import json
 import zipfile
 from pathlib import Path
 from datetime import timedelta
+from queue import Queue
 import numpy as np
+import torch
 
 from app.config import DETECTION_INTERVAL, RESULTS_DIR, JPEG_QUALITY
 from app.models.detector import GroundingDINODetector
@@ -17,10 +19,14 @@ from app.core.task_manager import task_manager
 
 
 class VideoProcessor:
-    """视频处理器"""
+    """视频处理器
 
-    def __init__(self, detector: GroundingDINODetector):
-        self.detector = detector
+    持有一个 detector 池（`queue.Queue[GroundingDINODetector]`）；每个任务开始时从池中
+    阻塞获取一个 detector（即一张 GPU），结束时归还。任务数超过 GPU 数时自动排队。
+    """
+
+    def __init__(self, detector_pool: Queue):
+        self.detector_pool = detector_pool
         self.visualizer = Visualizer()
 
     def process_video(self, task_id: str, video_path: str, text_prompt: str):
@@ -32,10 +38,14 @@ class VideoProcessor:
             video_path: 视频文件路径
             text_prompt: 检测目标描述
         """
+        # 排队等待可用 GPU
+        task_manager.set_status(task_id, "queued")
+        task_manager.update_task(task_id, prompt=text_prompt)
+        detector: GroundingDINODetector = self.detector_pool.get()
+
         try:
-            # 更新任务状态
             task_manager.set_status(task_id, "running")
-            task_manager.update_task(task_id, prompt=text_prompt)
+            task_manager.update_task(task_id, device=detector.device)
 
             # 创建结果目录
             result_dir = RESULTS_DIR / task_id
@@ -59,7 +69,7 @@ class VideoProcessor:
             all_results = []
             frame_id = 0
 
-            print(f"Processing video: {total_frames} frames, {fps} fps")
+            print(f"[{detector.device}] Processing {task_id}: {total_frames} frames @ {fps} fps")
 
             while True:
                 ret, frame = cap.read()
@@ -72,12 +82,9 @@ class VideoProcessor:
 
                 # 每 N 帧检测一次
                 if frame_id % DETECTION_INTERVAL == 0:
-                    # 运行检测
-                    detections = self.detector.detect(frame, text_prompt)
-                    # 更新跟踪器
+                    detections = detector.detect(frame, text_prompt)
                     tracked_objects = tracker.update(detections)
                 else:
-                    # 仅跟踪
                     tracked_objects = tracker.update([])
 
                 # 绘制检测框
@@ -108,10 +115,10 @@ class VideoProcessor:
 
                 frame_id += 1
 
-                # 定期清理 GPU 缓存
-                if frame_id % 50 == 0:
-                    import torch
-                    torch.cuda.empty_cache()
+                # 定期清理当前 GPU 缓存
+                if frame_id % 50 == 0 and str(detector.device).startswith("cuda"):
+                    with torch.cuda.device(detector.device):
+                        torch.cuda.empty_cache()
 
             cap.release()
 
@@ -124,12 +131,15 @@ class VideoProcessor:
             zip_path = self._create_zip(task_id, result_dir)
             task_manager.set_completed(task_id, str(zip_path))
 
-            print(f"Video processing completed: {task_id}")
+            print(f"[{detector.device}] Completed {task_id}")
 
         except Exception as e:
-            print(f"Error processing video {task_id}: {e}")
+            print(f"[{detector.device}] Error processing {task_id}: {e}")
             task_manager.set_error(task_id, str(e))
             raise
+        finally:
+            # 务必归还 detector，否则 GPU 会永久泄漏
+            self.detector_pool.put(detector)
 
     def _format_timestamp(self, seconds: float) -> str:
         """格式化时间戳为 HH:MM:SS.mmm"""

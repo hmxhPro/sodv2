@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 from pathlib import Path
+from typing import List
 from fastapi import APIRouter, UploadFile, File, HTTPException, BackgroundTasks
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel
@@ -22,34 +23,55 @@ class DetectRequest(BaseModel):
     prompt: str
 
 
+class DetectBatchRequest(BaseModel):
+    task_ids: List[str]
+    prompt: str
+
+
 @router.post("/upload")
-async def upload_video(file: UploadFile = File(...)):
-    """上传视频文件"""
-    try:
-        # 保存上传的文件
-        file_path = UPLOAD_DIR / file.filename
-        with open(file_path, "wb") as f:
-            content = await file.read()
-            f.write(content)
+async def upload_videos(files: List[UploadFile] = File(...)):
+    """批量上传视频文件
 
-        # 验证视频文件
-        is_valid, error_msg = validate_video_file(str(file_path))
-        if not is_valid:
-            os.remove(file_path)
-            raise HTTPException(status_code=400, detail=error_msg)
+    返回每个文件的处理结果；成功的文件会分配 task_id，失败的文件会返回 error。
+    """
+    if not files:
+        raise HTTPException(status_code=400, detail="No files uploaded")
 
-        # 创建任务
-        task_id = task_manager.create_task(str(file_path))
+    results = []
+    for file in files:
+        try:
+            file_path = UPLOAD_DIR / file.filename
+            with open(file_path, "wb") as f:
+                content = await file.read()
+                f.write(content)
 
-        return {"task_id": task_id, "filename": file.filename}
+            is_valid, error_msg = validate_video_file(str(file_path))
+            if not is_valid:
+                os.remove(file_path)
+                results.append({
+                    "filename": file.filename,
+                    "error": error_msg
+                })
+                continue
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+            task_id = task_manager.create_task(str(file_path))
+            results.append({
+                "task_id": task_id,
+                "filename": file.filename
+            })
+
+        except Exception as e:
+            results.append({
+                "filename": file.filename,
+                "error": str(e)
+            })
+
+    return {"tasks": results}
 
 
 @router.post("/detect")
 async def start_detection(request: DetectRequest, background_tasks: BackgroundTasks):
-    """启动检测任务"""
+    """启动单个检测任务"""
     task = task_manager.get_task(request.task_id)
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -57,7 +79,6 @@ async def start_detection(request: DetectRequest, background_tasks: BackgroundTa
     if task["status"] != "pending":
         raise HTTPException(status_code=400, detail="Task already started")
 
-    # 在后台启动视频处理
     from app.main import video_processor
     background_tasks.add_task(
         video_processor.process_video,
@@ -67,6 +88,36 @@ async def start_detection(request: DetectRequest, background_tasks: BackgroundTa
     )
 
     return {"status": "started", "task_id": request.task_id}
+
+
+@router.post("/detect_batch")
+async def start_detection_batch(request: DetectBatchRequest, background_tasks: BackgroundTasks):
+    """批量启动检测任务，所有任务共用同一 prompt，并发执行"""
+    if not request.task_ids:
+        raise HTTPException(status_code=400, detail="No task_ids provided")
+
+    from app.main import video_processor
+
+    started = []
+    skipped = []
+    for task_id in request.task_ids:
+        task = task_manager.get_task(task_id)
+        if not task:
+            skipped.append({"task_id": task_id, "reason": "Task not found"})
+            continue
+        if task["status"] != "pending":
+            skipped.append({"task_id": task_id, "reason": f"Task status is {task['status']}"})
+            continue
+
+        background_tasks.add_task(
+            video_processor.process_video,
+            task_id,
+            task["video_path"],
+            request.prompt
+        )
+        started.append(task_id)
+
+    return {"started": started, "skipped": skipped}
 
 
 @router.get("/task/{task_id}")
